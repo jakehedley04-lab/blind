@@ -1,0 +1,33 @@
+name: Build Windows VST3
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure (downloads JUCE)
+        run: cmake -B build -A x64
+
+      - name: Build Release
+        run: cmake --build build --config Release --parallel
+
+      - name: Validate with pluginval (strictness 5)
+        shell: pwsh
+        run: |
+          Invoke-WebRequest https://github.com/Tracktion/pluginval/releases/latest/download/pluginval_Windows.zip -OutFile pluginval.zip
+          Expand-Archive pluginval.zip -DestinationPath pluginval
+          $p = Start-Process -FilePath pluginval\pluginval.exe -ArgumentList '--strictness-level 5 --validate-in-process --output-dir pluginval-logs --validate "build\Blind_artefacts\Release\VST3\Blind.vst3"' -Wait -PassThru -NoNewWindow
+          Get-Content pluginval-logs\*.txt -ErrorAction SilentlyContinue
+          exit $p.ExitCode
+
+      - name: Upload Blind.vst3
+        uses: actions/upload-artifact@v4
+        with:
+          name: Blind-VST3-Windows-x64
+          path: build/Blind_artefacts/Release/VST3/
